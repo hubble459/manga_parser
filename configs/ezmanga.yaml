@@ -1,0 +1,136 @@
+# yaml-language-server: $schema=../schema/config.schema.yaml
+name: ezmanga
+
+accept:
+  hostnames:
+    - ezmanga.org
+
+manga:
+  title: h1.series-title
+  description: div.description
+  cover_url:
+    selector: img.cover-img
+    options:
+      text_selection:
+        type: attributes
+        attributes:
+          - src
+  status: a.badge--status
+  authors:
+    selector: span.status-author
+    options:
+      cleanup:
+        - replace_regex: "^Unknown$"
+          replace_with: ""
+  genres: a.genre-tag
+  alt_titles: p.alt-titles
+
+  # The page only renders the newest 30 chapters; the full list comes from the
+  # site's API, 100 at a time (its maximum) behind a cursor. Chapters that
+  # still have to be bought are left out: their reader page has no images.
+  chapter:
+    fetch_external:
+      - id:
+          selector: link[rel='canonical']
+          options:
+            text_selection:
+              type: attributes
+              attributes:
+                - href
+        regex: "/series/(?<id>[^/?#]+)"
+        url: "https://vapi.ezmanga.org/api/v2/series/{id}/chapters?limit=100"
+        json_array: /data
+        json_url_template: "https://{host}/series/{id}/{slug}"
+        json_pagination:
+          offset_param: cursor
+          has_more: /hasMore
+          cursor: /nextCursor
+    base: "div.json-item[data-requirespurchase='false']"
+    # Most chapters have no title: null, or "" on older ones.
+    title:
+      - selector: div.json-item
+        options:
+          text_selection:
+            type: attributes
+            attributes:
+              - data-title
+      - selector: div.json-item
+        options:
+          text_selection:
+            type: attributes
+            attributes:
+              - data-slug
+          cleanup:
+            - replace_regex: "^chapter-"
+              replace_with: "Chapter "
+    number:
+      selector: div.json-item
+      options:
+        text_selection:
+          type: attributes
+          attributes:
+            - data-number
+    date:
+      selector: div.json-item
+      options:
+        text_selection:
+          type: attributes
+          attributes:
+            - data-createdat
+    url:
+      selector: div.json-item
+      options:
+        text_selection:
+          type: attributes
+          attributes:
+            - data-__url
+
+images:
+  image_selector:
+    selector: img.r-page-img
+    options:
+      text_selection:
+        type: attributes
+        attributes:
+          - src
+      text_split_regex: null
+
+search:
+  - hostnames:
+      - ezmanga.org
+    search_url: "https://vapi.ezmanga.org/api/v1/series/search?q={query}"
+    query_format:
+      - replace_regex: '\+'
+        replace_with: "%2B"
+      - replace_regex: "&"
+        replace_with: "%26"
+      - replace_regex: " "
+        replace_with: "+"
+    json_array: /data
+    json_url_template: "https://ezmanga.org/series/{slug}"
+    selectors:
+      base: div.json-item
+      url:
+        selector: div.json-item
+        options:
+          text_selection:
+            type: attributes
+            attributes:
+              - data-__url
+      title:
+        selector: div.json-item
+        options:
+          text_selection:
+            type: attributes
+            attributes:
+              - data-title
+      cover_url:
+        selector: div.json-item
+        options:
+          text_selection:
+            type: attributes
+            attributes:
+              - data-cover
+
+date_formats:
+  - "%Y-%m-%dT%H:%M:%S%.fZ"

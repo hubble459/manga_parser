@@ -95,6 +95,32 @@ fn roliascan_follows_chapter_pagination() -> Result<(), ScrapeError> {
     })
 }
 
+/// ezmanga's chapter API pages by cursor (at most 100 per request) and
+/// lists chapters that still have to be bought, which have no images.
+#[test_log::test]
+fn ezmanga_follows_chapter_cursor() -> Result<(), ScrapeError> {
+    RUNTIME.block_on(async {
+        let url = reqwest::Url::parse("https://ezmanga.org/series/my-childhood-friends-are-trying-to-kill-me").unwrap();
+        let manga = SCRAPER_MANAGER.manga(&url).await?;
+        assert!(manga.chapters.len() > 100, "Only {} chapters", manga.chapters.len());
+        assert!(
+            manga.chapters.iter().any(|chapter| chapter.number == 1.0),
+            "Missing chapter 1"
+        );
+        for chapter in &manga.chapters {
+            let path = chapter.url.path();
+            assert!(
+                path.starts_with("/series/my-childhood-friends-are-trying-to-kill-me/chapter-"),
+                "Unexpected chapter url {path}"
+            );
+        }
+        let newest = manga.chapters.iter().max_by(|a, b| a.number.total_cmp(&b.number)).unwrap();
+        let images = SCRAPER_MANAGER.chapter_images(&newest.url).await?;
+        assert!(!images.is_empty(), "Newest listed chapter {} has no images", newest.number);
+        Ok(())
+    })
+}
+
 /// asurascans.my only serves chapter images through the reader's resize preset.
 #[test_log::test]
 fn asurascans_my_chapter_images_load() -> Result<(), ScrapeError> {
@@ -165,6 +191,11 @@ test_manga_mod! {
     fanfox,
     // The mobile site shows no posted dates or alternative titles.
     fanfox: "https://newm.fanfox.net/manga/spirit_farmer/", ignore = ["chapter_date", "alt_titles"];
+}
+
+test_manga_mod! {
+    ezmanga,
+    ezmanga: "https://ezmanga.org/series/the-kind-intruder";
 }
 
 test_manga_mod! {
