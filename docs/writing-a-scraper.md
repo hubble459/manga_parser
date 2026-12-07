@@ -106,6 +106,16 @@ lifts with a cookie, like fanfox's adult confirmation page. It's a list of
 `name=value` strings rather than a map because the config loader lowercases
 map keys.
 
+## `user_agent`
+
+```yaml
+user_agent: "Mozilla/5.0 (X11; Linux x86_64) ..."
+```
+
+User-Agent sent to the hostnames in `accept.hostnames`, instead of the
+default `manga_parser/<version>`. Only set it for a site that refuses the
+default one.
+
 ## Selector engine
 
 Selectors are standard CSS (via a `kuchiki` fork with the `selectors`

@@ -23,6 +23,11 @@ properties:
       type: string
     examples:
       - [isAdult=1]
+  user_agent:
+    type: string
+    description:
+      User-Agent sent to every hostname in accept.hostnames, instead of the
+      default manga_parser/<version>.
   accept:
     type: object
     properties:

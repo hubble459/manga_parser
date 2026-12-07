@@ -52,6 +52,7 @@ impl GenericScraper {
                     .build()?;
                 let manga_config = config.try_deserialize::<MangaScraperConfig>()?;
                 seed_cookies(&manga_config);
+                seed_user_agent(&manga_config);
 
                 configs.push(manga_config);
             }
@@ -802,6 +803,7 @@ async fn fetch_text(
 ) -> Result<(String, Url), ScrapeError> {
     let mut request = HTTP_CLIENT
         .request(method, url.clone())
+        .header(reqwest::header::USER_AGENT, user_agent_for(url))
         .header("Referer", url.to_string())
         .header("Origin", url.to_string())
         // Covers reading the body too: roliascan's ~900 KB chapter pages,
@@ -861,6 +863,24 @@ fn seed_cookies(config: &MangaScraperConfig) {
             crate::COOKIE_JAR.add_cookie_str(cookie, &url);
         }
     }
+}
+
+/// Remember a config's `user_agent` for its hostnames.
+fn seed_user_agent(config: &MangaScraperConfig) {
+    let Some(user_agent) = &config.user_agent else {
+        return;
+    };
+    let mut user_agents = crate::USER_AGENTS.write().unwrap();
+    for hostname in &config.accept.hostnames {
+        user_agents.insert(hostname.to_lowercase(), user_agent.clone());
+    }
+}
+
+/// The User-Agent to send to `url`'s host.
+fn user_agent_for(url: &Url) -> String {
+    url.host_str()
+        .and_then(|host| crate::USER_AGENTS.read().unwrap().get(&host.to_lowercase()).cloned())
+        .unwrap_or_else(|| crate::DEFAULT_USER_AGENT.to_string())
 }
 
 /// Upper bound on pages fetched for one paginated `fetch_external`.
@@ -956,6 +976,17 @@ mod tests {
         );
         let url = Url::parse("https://example.com/api/chapters").unwrap();
         assert_eq!(with_query_param(&url, "offset", "50").as_str(), "https://example.com/api/chapters?offset=50");
+    }
+
+    #[test]
+    fn picks_a_configs_user_agent_for_its_hostnames() {
+        crate::USER_AGENTS
+            .write()
+            .unwrap()
+            .insert("ua-test.example".to_string(), "custom/1.0".to_string());
+        let ua = |url: &str| user_agent_for(&Url::parse(url).unwrap());
+        assert_eq!(ua("https://UA-TEST.example/manga/x"), "custom/1.0");
+        assert_eq!(ua("https://other.example/manga/x"), crate::DEFAULT_USER_AGENT);
     }
 
     #[test]

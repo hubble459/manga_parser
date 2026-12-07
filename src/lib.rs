@@ -14,8 +14,13 @@ pub mod model;
 pub mod scraper;
 pub mod util;
 
+// Not a browser UA: Cloudflare (e.g. on ezmanga) blocks clients that claim to be Chrome but don't connect like it.
+// A config can set its own `user_agent` for its hostnames.
+pub(crate) const DEFAULT_USER_AGENT: &str = concat!("manga_parser/", env!("CARGO_PKG_VERSION"));
+
 lazy_static::lazy_static! {
-    static ref USER_AGENT: &'static str = fake_user_agent::get_chrome_rua();
+    /// Hostname -> each config's `user_agent`.
+    pub(crate) static ref USER_AGENTS: std::sync::RwLock<std::collections::HashMap<String, String>> = Default::default();
 
     /// The client's cookie store, seeded with each config's `cookies`.
     pub static ref COOKIE_JAR: std::sync::Arc<reqwest::cookie::Jar> = Default::default();
@@ -43,9 +48,7 @@ lazy_static::lazy_static! {
             .with(dead_host_guard::DeadHostGuard)
             .with(RetryTransientMiddleware::new_with_policy(retry_policy))
             .with_init(|request: RequestBuilder| -> RequestBuilder {
-                request
-                    .header(reqwest::header::USER_AGENT, *USER_AGENT)
-                    .header(reqwest::header::ACCEPT, "*/*")
+                request.header(reqwest::header::ACCEPT, "*/*")
             })
             .build()
     };

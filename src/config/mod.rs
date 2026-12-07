@@ -29,6 +29,10 @@ pub struct MangaScraperConfig {
     /// e.g. a site's "I'm an adult" confirmation.
     #[serde(default)]
     pub cookies: Vec<String>,
+    /// User-Agent sent to every hostname in `accept.hostnames`, instead of
+    /// the default `manga_parser/<version>`.
+    #[serde(default)]
+    pub user_agent: Option<String>,
 }
 
 #[cfg(test)]
