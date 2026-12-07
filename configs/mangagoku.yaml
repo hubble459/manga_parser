@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=../schema/config.schema.yaml
+# Formerly kakamanga.com, which now redirects here.
+name: mangagoku
+
+accept:
+  hostnames:
+    - mangagoku.com
+    - www.mangagoku.com
+
+manga:
+  title: h1
+  description: "h1 ~ div.border-t div.relative > div"
+  cover_url:
+    selector: "meta[property='og:image']"
+    options:
+      text_selection:
+        type: attributes
+        attributes:
+          - content
+  status: "aside span:contains(Status) + span"
+  authors:
+    selector: "aside span:contains(Author) + span"
+    options:
+      cleanup:
+        - replace_regex: "^Unknown$"
+          replace_with: ""
+  # The nav menu links every genre too; these are the ones next to the title.
+  genres: "h1 ~ div a[href^='/genre/']"
+
+  # The chapter list is loaded by JS from a JSON API keyed by the manga's slug.
+  chapter:
+    fetch_external:
+      - id:
+          selector: link[rel='canonical']
+          options:
+            text_selection:
+              type: attributes
+              attributes:
+                - href
+        regex: "/manga/(?<id>[^/?#]+)"
+        url: /api/manga/{id}/chapters?limit=500
+        json_array: /data/chapters
+        json_url_template: "https://{host}/manga/{id}/{chapter_slug}"
+        json_pagination:
+          offset_param: offset
+          has_more: /data/pagination/has_more
+    base: div.json-item
+    title:
+      selector: div.json-item
+      options:
+        text_selection:
+          type: attributes
+          attributes:
+            - data-chapter_name
+    url:
+      selector: div.json-item
+      options:
+        text_selection:
+          type: attributes
+          attributes:
+            - data-__url
+    number:
+      selector: div.json-item
+      options:
+        text_selection:
+          type: attributes
+          attributes:
+            - data-chapter_num
+    date:
+      selector: div.json-item
+      options:
+        text_selection:
+          type: attributes
+          attributes:
+            - data-updated_at
+
+images:
+  image_selector:
+    selector: "img[alt*=' page '][alt$=' - MangaGoku']"
+    options:
+      text_selection:
+        type: attributes
+        attributes:
+          - src
+          - data-src
+      text_split_regex: null
+
+search:
+  - hostnames:
+      - mangagoku.com
+      - www.mangagoku.com
+    search_url: "https://www.mangagoku.com/home/search/json?searchword={query}"
+    query_format:
+      - replace_regex: " "
+        replace_with: "_"
+      - replace_regex: '\W'
+        replace_with: ""
+    json_array: ""
+    json_url_template: "https://www.mangagoku.com/manga/{slug}"
+    selectors:
+      base: div.json-item
+      url:
+        selector: div.json-item
+        options:
+          text_selection:
+            type: attributes
+            attributes:
+              - data-__url
+      title:
+        selector: div.json-item
+        options:
+          text_selection:
+            type: attributes
+            attributes:
+              - data-name
+      cover_url:
+        selector: div.json-item
+        options:
+          text_selection:
+            type: attributes
+            attributes:
+              - data-thumb
+
+date_formats:
+  - "%Y-%m-%d %H:%M:%S"

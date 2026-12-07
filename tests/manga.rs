@@ -63,15 +63,15 @@ test_manga_mod! {
 }
 
 test_manga_mod! {
-    mangakakalot,
-    kakamanga: "https://www.kakamanga.com/manga/skip-and-loafer", ignore = ["alt_titles"];
+    mangagoku,
+    mangagoku: "https://www.mangagoku.com/manga/skip-and-loafer", ignore = ["alt_titles"];
 }
 
-/// kakamanga's chapter API pages its results (at most 999 per request).
+/// mangagoku's (formerly kakamanga) chapter API pages its results (at most 999 per request).
 #[test_log::test]
-fn kakamanga_follows_chapter_pagination() -> Result<(), ScrapeError> {
+fn mangagoku_follows_chapter_pagination() -> Result<(), ScrapeError> {
     RUNTIME.block_on(async {
-        let url = reqwest::Url::parse("https://www.kakamanga.com/manga/one-piece").unwrap();
+        let url = reqwest::Url::parse("https://www.mangagoku.com/manga/one-piece").unwrap();
         let manga = SCRAPER_MANAGER.manga(&url).await?;
         assert!(manga.chapters.len() > 999, "Only {} chapters", manga.chapters.len());
         assert!(manga.chapters.iter().any(|chapter| chapter.number == 1.0), "Missing chapter 1");
