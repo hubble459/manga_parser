@@ -42,5 +42,6 @@ debug = []
 watch_dir = ["dep:notify"]
 
 [dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread"] }
 env_logger = "0"
 test-log = { version = "*", features = ["log"] }

@@ -1,6 +1,11 @@
 use manga_parser::{error::ScrapeError, model::Manga, scraper::scraper_manager::ScraperManager, scraper::MangaScraper};
 lazy_static::lazy_static! {
     static ref SCRAPER_MANAGER: ScraperManager = ScraperManager::default();
+    /// One runtime for every test: the HTTP client's pooled connections belong to
+    /// the runtime that opened them, so a per-test runtime would kill connections
+    /// other tests are still reusing ("dispatch task is gone").
+    static ref RUNTIME: tokio::runtime::Runtime =
+        tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
 }
 
 macro_rules! test_manga_mod {
@@ -11,16 +16,18 @@ macro_rules! test_manga_mod {
             $(
                 #[doc = "[`url`]: $url"]
                 #[allow(non_snake_case)]
-                #[test_log::test(tokio::test)]
+                #[test_log::test]
                 $(#[$meta])*
-                async fn $hostname() -> Result<(), $crate::ScrapeError> {
-                    let ignored = vec![$($($ignore,)*)?];
-                    let url = reqwest::Url::parse($url).unwrap();
-                    let manga = $crate::SCRAPER_MANAGER.manga(&url).await?;
+                fn $hostname() -> Result<(), $crate::ScrapeError> {
+                    $crate::RUNTIME.block_on(async {
+                        let ignored = vec![$($($ignore,)*)?];
+                        let url = reqwest::Url::parse($url).unwrap();
+                        let manga = $crate::SCRAPER_MANAGER.manga(&url).await?;
 
-                    $crate::assert_manga(manga, &ignored).await;
+                        $crate::assert_manga(manga, &ignored).await;
 
-                    Ok(())
+                        Ok(())
+                    })
                 }
             )+
         }
@@ -61,62 +68,71 @@ test_manga_mod! {
 }
 
 /// kakamanga's chapter API pages its results (at most 999 per request).
-#[test_log::test(tokio::test)]
-async fn kakamanga_follows_chapter_pagination() -> Result<(), ScrapeError> {
-    let url = reqwest::Url::parse("https://www.kakamanga.com/manga/one-piece").unwrap();
-    let manga = SCRAPER_MANAGER.manga(&url).await?;
-    assert!(manga.chapters.len() > 999, "Only {} chapters", manga.chapters.len());
-    assert!(manga.chapters.iter().any(|chapter| chapter.number == 1.0), "Missing chapter 1");
-    assert!(!manga.authors.is_empty(), "Missing authors");
-    for author in &manga.authors {
-        assert!(!author.contains(':'), "Author still has its label: {author:?}");
-    }
-    Ok(())
+#[test_log::test]
+fn kakamanga_follows_chapter_pagination() -> Result<(), ScrapeError> {
+    RUNTIME.block_on(async {
+        let url = reqwest::Url::parse("https://www.kakamanga.com/manga/one-piece").unwrap();
+        let manga = SCRAPER_MANAGER.manga(&url).await?;
+        assert!(manga.chapters.len() > 999, "Only {} chapters", manga.chapters.len());
+        assert!(manga.chapters.iter().any(|chapter| chapter.number == 1.0), "Missing chapter 1");
+        assert!(!manga.authors.is_empty(), "Missing authors");
+        for author in &manga.authors {
+            assert!(!author.contains(':'), "Author still has its label: {author:?}");
+        }
+        Ok(())
+    })
 }
 
 /// roliascan's chapter API pages its results (at most 500 per request).
-#[test_log::test(tokio::test)]
-async fn roliascan_follows_chapter_pagination() -> Result<(), ScrapeError> {
-    let url = reqwest::Url::parse("https://roliascan.com/manga/martial-peak/").unwrap();
-    let manga = SCRAPER_MANAGER.manga(&url).await?;
-    assert!(manga.chapters.len() > 500, "Only {} chapters", manga.chapters.len());
-    assert!(manga.chapters.iter().any(|chapter| chapter.number == 1.0), "Missing chapter 1");
-    Ok(())
+#[test_log::test]
+fn roliascan_follows_chapter_pagination() -> Result<(), ScrapeError> {
+    RUNTIME.block_on(async {
+        let url = reqwest::Url::parse("https://roliascan.com/manga/martial-peak/").unwrap();
+        let manga = SCRAPER_MANAGER.manga(&url).await?;
+        assert!(manga.chapters.len() > 500, "Only {} chapters", manga.chapters.len());
+        assert!(manga.chapters.iter().any(|chapter| chapter.number == 1.0), "Missing chapter 1");
+        Ok(())
+    })
 }
 
 /// asurascans.my only serves chapter images through the reader's resize preset.
-#[test_log::test(tokio::test)]
-async fn asurascans_my_chapter_images_load() -> Result<(), ScrapeError> {
-    let url = reqwest::Url::parse(
-        "https://asurascans.my/content/max-level-player/abd5ef00-037d-4299-bc0c-9eb323ff7208",
-    )
-    .unwrap();
-    let images = SCRAPER_MANAGER.chapter_images(&url).await?;
-    assert_eq!(images.len(), 25);
-    let response = reqwest::get(images[0].clone()).await.unwrap();
-    assert!(response.status().is_success(), "{} gave {}", images[0], response.status());
-    Ok(())
+#[test_log::test]
+fn asurascans_my_chapter_images_load() -> Result<(), ScrapeError> {
+    RUNTIME.block_on(async {
+        let url =
+            reqwest::Url::parse("https://asurascans.my/content/max-level-player/abd5ef00-037d-4299-bc0c-9eb323ff7208")
+                .unwrap();
+        let images = SCRAPER_MANAGER.chapter_images(&url).await?;
+        assert_eq!(images.len(), 25);
+        let response = reqwest::get(images[0].clone()).await.unwrap();
+        assert!(response.status().is_success(), "{} gave {}", images[0], response.status());
+        Ok(())
+    })
 }
 
 /// Some vortexscans series list the Korean language's names as alt titles.
-#[test_log::test(tokio::test)]
-async fn vortexscans_drops_language_alt_titles() -> Result<(), ScrapeError> {
-    let url = reqwest::Url::parse("https://vortexscans.org/series/reality-quest-2").unwrap();
-    let manga = SCRAPER_MANAGER.manga(&url).await?;
-    for title in &manga.alternative_titles {
-        assert!(!title.contains("韓國語") && !title.contains("朝鮮語"), "Language as alt title: {title:?}");
-    }
-    Ok(())
+#[test_log::test]
+fn vortexscans_drops_language_alt_titles() -> Result<(), ScrapeError> {
+    RUNTIME.block_on(async {
+        let url = reqwest::Url::parse("https://vortexscans.org/series/reality-quest-2").unwrap();
+        let manga = SCRAPER_MANAGER.manga(&url).await?;
+        for title in &manga.alternative_titles {
+            assert!(!title.contains("韓國語") && !title.contains("朝鮮語"), "Language as alt title: {title:?}");
+        }
+        Ok(())
+    })
 }
 
 /// Some fanfox pages are an adult confirmation page without the isAdult cookie.
-#[test_log::test(tokio::test)]
-async fn fanfox_passes_adult_gate() -> Result<(), ScrapeError> {
-    let url = reqwest::Url::parse("https://newm.fanfox.net/manga/shokushuhime/").unwrap();
-    let manga = SCRAPER_MANAGER.manga(&url).await?;
-    assert_eq!(manga.title, "Shokushuhime");
-    assert!(!manga.chapters.is_empty(), "Missing chapters");
-    Ok(())
+#[test_log::test]
+fn fanfox_passes_adult_gate() -> Result<(), ScrapeError> {
+    RUNTIME.block_on(async {
+        let url = reqwest::Url::parse("https://newm.fanfox.net/manga/shokushuhime/").unwrap();
+        let manga = SCRAPER_MANAGER.manga(&url).await?;
+        assert_eq!(manga.title, "Shokushuhime");
+        assert!(!manga.chapters.is_empty(), "Missing chapters");
+        Ok(())
+    })
 }
 
 test_manga_mod! {
