@@ -191,7 +191,7 @@ $defs:
           description:
             Only used together with json_array, for JSON APIs that don't
             already include a directly usable URL/path. A template string
-            using {host}/{url} (same as the url field above) plus
+            using {host}/{url}/{id} (same as the url field above) plus
             {<field>} placeholders for this item's own flattened fields.
             The computed result is exposed as attribute data-__url.
         json_pagination:
@@ -199,8 +199,9 @@ $defs:
           description:
             Only used together with json_array, for APIs that return the
             array a page at a time. The request is repeated with
-            offset_param set to the number of items fetched so far, for as
-            long as the boolean at has_more is true.
+            offset_param set to the number of items fetched so far (or to
+            the value at cursor, when set), for as long as the boolean at
+            has_more is true.
           required:
             - offset_param
             - has_more
@@ -215,6 +216,11 @@ $defs:
               description: RFC 6901 JSON Pointer to a boolean that is true while more pages follow
               examples:
                 - /data/pagination/has_more
+            cursor:
+              type: string
+              description: RFC 6901 JSON Pointer to the next page's cursor, for APIs that page by cursor instead of offset; its value is sent as offset_param
+              examples:
+                - /nextCursor
   search:
     type: array
     items:

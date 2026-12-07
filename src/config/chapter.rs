@@ -84,7 +84,7 @@ pub struct FetchExternal {
     pub json_array: Option<String>,
     /// Only used together with `json_array`, for JSON APIs that don't
     /// already include a directly usable URL/path. A template using
-    /// `{host}`/`{url}` (same as `url` above) plus `{<field>}`
+    /// `{host}`/`{url}`/`{id}` (same as `url` above) plus `{<field>}`
     /// placeholders for the item's own flattened fields. The computed
     /// result is exposed as attribute `data-__url`.
     #[serde(default)]
@@ -95,15 +95,21 @@ pub struct FetchExternal {
     pub json_pagination: Option<JsonPagination>,
 }
 
-/// Offset pagination for a JSON `fetch_external`: the request is repeated
-/// with `offset_param` set to the number of items fetched so far, for as long
-/// as the boolean at `has_more` is true and a page adds items.
+/// Pagination for a JSON `fetch_external`: the request is repeated with
+/// `offset_param` set to the number of items fetched so far (or, when `cursor`
+/// is set, to the value found there), for as long as the boolean at
+/// `has_more` is true and a page adds items.
 #[cfg_attr(feature = "debug", derive(Debug))]
 #[derive(Deserialize)]
 pub struct JsonPagination {
     pub offset_param: String,
     /// RFC 6901 JSON Pointer to a boolean, e.g. "/data/pagination/has_more".
     pub has_more: String,
+    /// RFC 6901 JSON Pointer to the next page's cursor, e.g. "/nextCursor",
+    /// for APIs that page by cursor instead of offset. When set, its value
+    /// (not the item count) is sent as `offset_param`.
+    #[serde(default)]
+    pub cursor: Option<String>,
 }
 
 fn default_method() -> String {

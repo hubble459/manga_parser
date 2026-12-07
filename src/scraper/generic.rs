@@ -340,7 +340,11 @@ impl GenericScraper {
                             let html = crate::util::json::flatten_json_array_to_html(
                                 &json,
                                 "",
-                                ext_fetch.json_url_template.as_deref(),
+                                ext_fetch
+                                    .json_url_template
+                                    .as_ref()
+                                    .map(|template| template.replace("{id}", id))
+                                    .as_deref(),
                                 hostname,
                                 url.as_str(),
                             )?;
@@ -897,7 +901,15 @@ async fn fetch_json_pages(
         if has_more != Some(true) || page.is_empty() {
             break;
         }
-        page_url = with_query_param(url, &pagination.offset_param, &items.len().to_string());
+        let next = match &pagination.cursor {
+            Some(pointer) => match json.pointer(pointer) {
+                Some(serde_json::Value::String(cursor)) if !cursor.is_empty() => cursor.clone(),
+                Some(serde_json::Value::Number(cursor)) => cursor.to_string(),
+                _ => break,
+            },
+            None => items.len().to_string(),
+        };
+        page_url = with_query_param(url, &pagination.offset_param, &next);
         debug!("[external] Fetching next page {}", page_url);
     }
     Ok(serde_json::Value::Array(items))
